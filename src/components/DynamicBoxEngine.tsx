@@ -11,7 +11,7 @@
  * - Handles mouse wheel zoom clamping (minDistance: 350mm, maxDistance: 1600mm) without polluting folding logic.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Compass, RotateCw } from 'lucide-react';
@@ -28,6 +28,10 @@ import {
   SUBSTRATE_MATERIAL_CONFIG,
   getTranslation,
 } from '../config/studioConfig';
+import {
+  SubstratePreset,
+  resolveSubstratePreset,
+} from '../config/substrates.config';
 import {
   GeneratedBoxTextures,
   buildProceduralBoxTextures,
@@ -203,6 +207,9 @@ export const DynamicBoxEngine: React.FC<DynamicBoxEngineProps> = ({
   const rigRef = useRef<PresentationRigState | null>(null);
   const [rigVersion, setRigVersion] = useState<number>(0);
   const texturesRef = useRef<GeneratedBoxTextures | null>(null);
+  const loadedSubstrateTexturesRef = useRef<Map<string, THREE.Texture>>(new Map());
+  const loadingSubstrateUrlsRef = useRef<Set<string>>(new Set());
+  const [substrateTexturesVersion, setSubstrateTexturesVersion] = useState<number>(0);
   const requestRenderRef = useRef<() => void>(() => {});
 
   // Physical camera distance in millimeters (strictly clamped 250mm .. 3600mm)
@@ -240,14 +247,98 @@ export const DynamicBoxEngine: React.FC<DynamicBoxEngineProps> = ({
   dimsRef.current = { L, W, H };
 
   const baseSubstrateSpec = SUBSTRATE_MATERIAL_CONFIG[resolvedSubstrate];
-  const effectiveRoughness =
-    resolvedSubstrate === 'AGENT_AN_CUSTOM_PBR'
-      ? customPbrPack.roughness
-      : baseSubstrateSpec.roughness;
-  const effectiveMetalness =
-    resolvedSubstrate === 'AGENT_AN_CUSTOM_PBR'
-      ? customPbrPack.metalness
-      : baseSubstrateSpec.metalness;
+  const activeSubstratePreset: SubstratePreset = useMemo(
+    () => resolveSubstratePreset(resolvedSubstrate, customPbrPack),
+    [
+      resolvedSubstrate,
+      customPbrPack.packName,
+      customPbrPack.roughness,
+      customPbrPack.metalness,
+      customPbrPack.normalMap,
+      customPbrPack.normalScale,
+      customPbrPack.roughnessMap,
+      customPbrPack.gsm,
+    ]
+  );
+  const activeSubstratePresetRef = useRef<SubstratePreset>(activeSubstratePreset);
+  activeSubstratePresetRef.current = activeSubstratePreset;
+  const baseSubstrateSpecRef = useRef(baseSubstrateSpec);
+  baseSubstrateSpecRef.current = baseSubstrateSpec;
+
+  // Recursive Panel Mutator: decouples physical substrate shaders from model albedo artwork
+  const applySubstrateToMesh = (
+    root: THREE.Group | THREE.Object3D,
+    substrate: SubstratePreset,
+    activeAlbedoMap: THREE.Texture | null
+  ) => {
+    const textureCache = loadedSubstrateTexturesRef.current;
+
+    root.traverse((child) => {
+      if (!(child as THREE.Mesh).isMesh) return;
+      const mesh = child as THREE.Mesh;
+      const materials = Array.isArray(mesh.material)
+        ? mesh.material
+        : [mesh.material];
+
+      materials.forEach((mat) => {
+        if (mat.userData?.materialRole === 'CUT_EDGE') return;
+
+        if (mat.userData?.materialRole === 'INNER_CAVITY') {
+          if (mat instanceof THREE.MeshStandardMaterial) {
+            mat.color.set(
+              substrate.isKraftCore
+                ? '#C4A882'
+                : activeTopologyRef.current.interiorSubstrateHex || '#D1C7BD'
+            );
+            mat.roughness = substrate.isKraftCore ? 0.94 : 0.88;
+            mat.metalness = 0.0;
+            mat.needsUpdate = true;
+          }
+          return;
+        }
+
+        if (
+          mat instanceof THREE.MeshPhysicalMaterial ||
+          mat instanceof THREE.MeshStandardMaterial
+        ) {
+          // Retain model artwork (or apply explicit override if provided)
+          if (activeAlbedoMap) {
+            mat.map = activeAlbedoMap;
+          }
+
+          // Apply physical substrate PBR parameters
+          mat.roughness = substrate.roughness;
+          mat.metalness = substrate.metalness;
+          mat.envMapIntensity = substrate.envMapIntensity ?? 1.0;
+
+          if (mat instanceof THREE.MeshPhysicalMaterial) {
+            mat.clearcoat = substrate.clearcoat;
+            mat.clearcoatRoughness = substrate.clearcoatRoughness ?? 0.1;
+          }
+
+          // Bind tiling normal map if defined & loaded
+          const normalTex = substrate.normalMapUrl
+            ? textureCache.get(substrate.normalMapUrl) ?? null
+            : null;
+          if (normalTex) {
+            mat.normalMap = normalTex;
+            const [sx, sy] = substrate.normalScale ?? [0.5, 0.5];
+            mat.normalScale.set(sx, sy);
+          } else {
+            mat.normalMap = null;
+          }
+
+          // Bind tiling roughness map if defined & loaded
+          const roughTex = substrate.roughnessMapUrl
+            ? textureCache.get(substrate.roughnessMapUrl) ?? null
+            : null;
+          mat.roughnessMap = roughTex;
+
+          mat.needsUpdate = true;
+        }
+      });
+    });
+  };
 
   // Map toolbar zoom scale (0.25 .. 3.4) to physical camera distance in mm (250mm .. 3600mm)
   useEffect(() => {
@@ -599,6 +690,9 @@ export const DynamicBoxEngine: React.FC<DynamicBoxEngineProps> = ({
         texturesRef.current.disposeAll();
         texturesRef.current = null;
       }
+      loadedSubstrateTexturesRef.current.forEach((tex) => tex.dispose());
+      loadedSubstrateTexturesRef.current.clear();
+      loadingSubstrateUrlsRef.current.clear();
       pedestalGeo.dispose();
       pedestalMat.dispose();
       ringGeo.dispose();
@@ -631,10 +725,12 @@ export const DynamicBoxEngine: React.FC<DynamicBoxEngineProps> = ({
       ? 1
       : Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
 
+    const initialSubstrate = activeSubstratePresetRef.current;
     const effectiveSubSpec = {
-      ...baseSubstrateSpec,
-      roughness: effectiveRoughness,
-      metalness: effectiveMetalness,
+      ...baseSubstrateSpecRef.current,
+      roughness: initialSubstrate.roughness,
+      metalness: initialSubstrate.metalness,
+      clearcoat: initialSubstrate.clearcoat,
     };
 
     const textures = buildProceduralBoxTextures(
@@ -663,9 +759,11 @@ export const DynamicBoxEngine: React.FC<DynamicBoxEngineProps> = ({
 
     // Inner cavity faces (-Z in panel space): Raw unprinted Kraft/Greyboard substrate
     const innerMaterial = new THREE.MeshStandardMaterial({
-      color: activeTopology.interiorSubstrateHex || '#D1C7BD',
-      roughness: 0.9,
-      metalness: 0.02,
+      color: initialSubstrate.isKraftCore
+        ? '#C4A882'
+        : activeTopology.interiorSubstrateHex || '#D1C7BD',
+      roughness: initialSubstrate.isKraftCore ? 0.94 : 0.88,
+      metalness: 0.0,
       side: THREE.FrontSide,
       polygonOffset: true,
       polygonOffsetFactor: 1.0,
@@ -674,6 +772,7 @@ export const DynamicBoxEngine: React.FC<DynamicBoxEngineProps> = ({
       depthTest: true,
       wireframe: xrayRef.current,
     });
+    innerMaterial.userData.materialRole = 'INNER_CAVITY';
     materialsToDispose.push(innerMaterial);
 
     const cutEdgeMaterial = new THREE.MeshStandardMaterial({
@@ -688,6 +787,7 @@ export const DynamicBoxEngine: React.FC<DynamicBoxEngineProps> = ({
       depthTest: true,
       wireframe: xrayRef.current,
     });
+    cutEdgeMaterial.userData.materialRole = 'CUT_EDGE';
     materialsToDispose.push(cutEdgeMaterial);
 
     const edgeMat = new THREE.LineBasicMaterial({
@@ -732,12 +832,12 @@ export const DynamicBoxEngine: React.FC<DynamicBoxEngineProps> = ({
       const outerMat = new THREE.MeshPhysicalMaterial({
         map: artTex,
         color: '#FFFFFF',
-        roughness: Math.max(0.32, effectiveRoughness),
-        metalness: Math.min(0.28, effectiveMetalness * 0.35),
-        clearcoat: Math.min(0.22, baseSubstrateSpec.clearcoat * 0.35),
-        clearcoatRoughness: 0.35,
-        reflectivity: 0.35,
-        envMapIntensity: 0.35,
+        roughness: initialSubstrate.roughness,
+        metalness: initialSubstrate.metalness,
+        clearcoat: initialSubstrate.clearcoat,
+        clearcoatRoughness: initialSubstrate.clearcoatRoughness ?? 0.1,
+        reflectivity: 0.65,
+        envMapIntensity: initialSubstrate.envMapIntensity ?? 1.0,
         side: THREE.FrontSide,
         polygonOffset: true,
         polygonOffsetFactor: isInternalFlap ? 1.0 : -1.0,
@@ -746,6 +846,7 @@ export const DynamicBoxEngine: React.FC<DynamicBoxEngineProps> = ({
         depthTest: true,
         wireframe: xrayRef.current,
       });
+      outerMat.userData.materialRole = 'OUTER_PRINT';
       materialsToDispose.push(outerMat);
       outerMaterials.push(outerMat);
       panelOuterMaterials.push({
@@ -822,17 +923,7 @@ export const DynamicBoxEngine: React.FC<DynamicBoxEngineProps> = ({
 
     setRigVersion((v) => v + 1);
     requestRenderRef.current();
-  }, [
-    activeTopology,
-    contract,
-    resolvedSubstrate,
-    effectiveRoughness,
-    effectiveMetalness,
-    baseSubstrateSpec,
-    L,
-    W,
-    H,
-  ]);
+  }, [activeTopology, contract, L, W, H]);
 
   // Sync X-Ray wireframe toggle
   useEffect(() => {
@@ -851,28 +942,21 @@ export const DynamicBoxEngine: React.FC<DynamicBoxEngineProps> = ({
     requestRenderRef.current();
   }, [xrayMode]);
 
-  // Force Three.js material.map & schema-driven uvBounds cropping when rig or customPbrPack updates
+  // DECOUPLED LAYER 1 (ARTWORK): Bind modelAlbedoMap strictly to outer panel baseColor maps.
+  // Never overwrites roughness, metalness, clearcoat, normalMap, or roughnessMap.
+  const modelAlbedoMapUrl = customPbrPack?.albedoMap ?? null;
   useEffect(() => {
     const rig = rigRef.current;
-    if (
-      !rig ||
-      !rig.panelOuterMaterials ||
-      resolvedSubstrate !== 'AGENT_AN_CUSTOM_PBR' ||
-      !customPbrPack?.albedoMap
-    ) {
+    if (!rig || !rig.panelOuterMaterials || !modelAlbedoMapUrl) {
       return;
     }
 
     let cancelled = false;
     const loadedTextures: THREE.Texture[] = [];
 
-    console.log('🚀 AGENT AN PBR LOADED:', customPbrPack, {
-      topologyId: activeTopology.topologyId,
-      standardCode: activeTopology.standardCode,
-    });
     const loader = new THREE.TextureLoader();
     loader.load(
-      customPbrPack.albedoMap,
+      modelAlbedoMapUrl,
       (baseTexture) => {
         if (cancelled) {
           baseTexture.dispose();
@@ -904,7 +988,10 @@ export const DynamicBoxEngine: React.FC<DynamicBoxEngineProps> = ({
           croppedTex.wrapS = THREE.ClampToEdgeWrapping;
           croppedTex.wrapT = THREE.ClampToEdgeWrapping;
           croppedTex.offset.set(uMin, vMin);
-          croppedTex.repeat.set(Math.max(0.0001, uMax - uMin), Math.max(0.0001, vMax - vMin));
+          croppedTex.repeat.set(
+            Math.max(0.0001, uMax - uMin),
+            Math.max(0.0001, vMax - vMin)
+          );
           croppedTex.needsUpdate = true;
 
           uvTextureCache.set(cacheKey, croppedTex);
@@ -912,23 +999,15 @@ export const DynamicBoxEngine: React.FC<DynamicBoxEngineProps> = ({
           return croppedTex;
         };
 
-        const isGlossyGiftBox =
-          contract.product.artworkType === 'GIFT_BOX' ||
-          Boolean(customPbrPack.albedoMap?.includes('giftbox_'));
-
         rig.panelOuterMaterials.forEach(({ uvBounds, material }) => {
           material.map = getTextureForUvBounds(uvBounds);
-          material.roughness = customPbrPack.roughness ?? (isGlossyGiftBox ? 0.28 : 0.82);
-          material.metalness = customPbrPack.metalness ?? (isGlossyGiftBox ? 0.04 : 0.02);
-          material.clearcoat = isGlossyGiftBox ? 0.55 : 0.04;
-          material.clearcoatRoughness = isGlossyGiftBox ? 0.1 : 0.6;
           material.needsUpdate = true;
         });
         requestRenderRef.current?.();
       },
       undefined,
       (err) => {
-        console.error('❌ Failed to load texture at:', customPbrPack.albedoMap, err);
+        console.error('❌ Failed to load model albedo map at:', modelAlbedoMapUrl, err);
       }
     );
 
@@ -936,7 +1015,51 @@ export const DynamicBoxEngine: React.FC<DynamicBoxEngineProps> = ({
       cancelled = true;
       loadedTextures.forEach((tex) => tex.dispose());
     };
-  }, [rigVersion, activeTopology, customPbrPack, resolvedSubstrate]);
+  }, [rigVersion, activeTopology, modelAlbedoMapUrl]);
+
+  // DECOUPLED LAYER 2 (PHYSICAL SUBSTRATE): Preload tiling normal/roughness maps & mutate all panels
+  useEffect(() => {
+    const rig = rigRef.current;
+    if (!rig) return;
+
+    const urlsToEnsure = [
+      activeSubstratePreset.normalMapUrl,
+      activeSubstratePreset.roughnessMapUrl,
+    ].filter((u): u is string => Boolean(u));
+
+    const loader = new THREE.TextureLoader();
+    urlsToEnsure.forEach((url) => {
+      if (
+        loadedSubstrateTexturesRef.current.has(url) ||
+        loadingSubstrateUrlsRef.current.has(url)
+      ) {
+        return;
+      }
+      loadingSubstrateUrlsRef.current.add(url);
+      loader.load(
+        url,
+        (tex) => {
+          tex.colorSpace = THREE.NoColorSpace;
+          tex.wrapS = THREE.RepeatWrapping;
+          tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.set(2, 2);
+          tex.anisotropy = IS_SOFTWARE_GL ? 1 : 8;
+          tex.needsUpdate = true;
+          loadedSubstrateTexturesRef.current.set(url, tex);
+          loadingSubstrateUrlsRef.current.delete(url);
+          setSubstrateTexturesVersion((v) => v + 1);
+        },
+        undefined,
+        (err) => {
+          loadingSubstrateUrlsRef.current.delete(url);
+          console.error('❌ Failed to load substrate texture at:', url, err);
+        }
+      );
+    });
+
+    applySubstrateToMesh(rig.rootGroup, activeSubstratePreset, null);
+    requestRenderRef.current?.();
+  }, [rigVersion, activeSubstratePreset, substrateTexturesVersion]);
 
   // Trigger render when foldProgress / foldPercent or camera angles update
   useEffect(() => {
@@ -1250,9 +1373,8 @@ export const DynamicBoxEngine: React.FC<DynamicBoxEngineProps> = ({
         <span className="text-zinc-300">
           DIST: {cameraDistanceMm}MM [{minDistanceMm}–{maxDistanceMm}MM]
         </span>
-        <span className="text-zinc-400 hidden xl:inline">
-          PBR: {baseSubstrateSpec.shortCode} | INNER:{' '}
-          {activeTopology.interiorSubstrateHex || '#D1C7BD'}
+        <span className="text-[#00f0ff] hidden xl:inline">
+          PBR: {activeSubstratePreset.id} (R:{activeSubstratePreset.roughness.toFixed(2)} M:{activeSubstratePreset.metalness.toFixed(2)} CC:{activeSubstratePreset.clearcoat.toFixed(2)})
         </span>
         {choreographyPhase !== 'IDLE' && (
           <span className="px-1.5 py-0.5 bg-[#5322ff] text-white font-semibold shadow-[0_0_12px_rgba(83,34,255,0.45)]">

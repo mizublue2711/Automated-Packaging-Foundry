@@ -143,31 +143,24 @@ export const PackagingViewport: React.FC<PackagingViewportProps> = ({
   const activeTopologyConfig: BoxTopologySpec =
     TOPOLOGY_BY_ARTWORK_TYPE[artworkType] ?? TOPOLOGY_BY_ARTWORK_TYPE.CARTON_BOX;
 
-  // Enforce authentic SCB-6119 Gift Box vs Carton Box texture & glossy duplex PBR bindings on mode switch
+  // Decoupled Artwork Sync: strictly updates modelAlbedoMap on artwork mode switch
+  // without overriding the user's selected physical PBR substrate preset.
   useEffect(() => {
     setPan({ x: 0, y: 0 });
     if (artworkType === 'GIFT_BOX') {
       const giftMat = packaging3dMaterials.materials.giftBox;
-      if (customPbrPack.albedoMap !== giftMat.publicUrl || customPbrPack.roughness !== giftMat.roughness) {
-        onSelectSubstrate('AGENT_AN_CUSTOM_PBR');
+      if (customPbrPack.albedoMap !== giftMat.publicUrl) {
         onUpdateCustomPbrPack({
           packName: 'SCB-6119_GIFTBOX_ALBEDO_4K',
           albedoMap: giftMat.publicUrl,
-          roughness: giftMat.roughness,
-          metalness: 0.04,
-          gsm: 350,
         });
       }
     } else if (artworkType === 'CARTON_BOX') {
       const cartonMat = packaging3dMaterials.materials.carton;
-      if (customPbrPack.albedoMap !== cartonMat.publicUrl || customPbrPack.roughness !== cartonMat.roughness) {
-        onSelectSubstrate('AGENT_AN_CUSTOM_PBR');
+      if (customPbrPack.albedoMap !== cartonMat.publicUrl) {
         onUpdateCustomPbrPack({
           packName: 'SCB-6119_CARTON_ALBEDO_4K',
           albedoMap: cartonMat.publicUrl,
-          roughness: cartonMat.roughness,
-          metalness: cartonMat.metalness,
-          gsm: 610,
         });
       }
     }
@@ -563,19 +556,20 @@ export const PackagingViewport: React.FC<PackagingViewportProps> = ({
               }
               className={`h-7 px-2.5 border font-mono text-[11px] flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
                 openDropdown === 'SUBSTRATE'
-                  ? 'bg-[#27272a] text-white border-[#3f3f46] font-semibold'
-                  : 'bg-[#18181b] text-zinc-300 border-[#27272a] hover:border-[#3f3f46] hover:text-white'
+                  ? 'bg-[#06b6d4]/15 text-[#00f0ff] border-[#06b6d4]/80 font-semibold'
+                  : 'bg-[#18181b] text-zinc-200 border-[#06b6d4]/50 hover:border-[#06b6d4]/80 hover:text-white'
               }`}
             >
-              <Palette size={14} strokeWidth={1.5} className="text-[#71717a]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#06b6d4] shrink-0" />
+              <Palette size={14} strokeWidth={1.5} className="text-[#06b6d4]" />
               <span>[ ▾ {t.substrateMenu} ]</span>
             </button>
 
             {openDropdown === 'SUBSTRATE' && (
               <div className="absolute right-0 origin-top-right top-8 w-80 sm:w-96 max-w-[85vw] bg-[#09090b] border border-[#27272a] shadow-2xl z-50 divide-y divide-[#27272a]">
                 <div className="px-3 py-1.5 bg-[#18181b] font-mono text-[10px] text-[#71717a] flex items-center justify-between">
-                  <span>HYBRID 3D PACKAGING MATERIAL ARCHITECTURE</span>
-                  <span className="text-zinc-400">PBR_SHADER</span>
+                  <span>UNIVERSAL DECOUPLED PBR SUBSTRATES</span>
+                  <span className="text-[#06b6d4]">PBR_SHADER</span>
                 </div>
 
                 {(Object.keys(SUBSTRATE_MATERIAL_CONFIG) as SubstratePresetId[]).map(
@@ -588,25 +582,24 @@ export const PackagingViewport: React.FC<PackagingViewportProps> = ({
                         key={presetKey}
                         type="button"
                         onClick={() => handleSelectSubstrateOption(presetKey)}
-                        className={`w-full px-3 py-2.5 text-left font-mono transition-colors cursor-pointer ${
+                        className={`w-full px-3 py-2.5 text-left font-mono transition-colors cursor-pointer border-l-2 ${
                           isSelected
-                            ? 'bg-[#18181b] text-white'
-                            : 'hover:bg-[#18181b] text-zinc-300'
+                            ? 'bg-[#06b6d4]/10 text-[#00f0ff] border-l-[#06b6d4] ring-1 ring-inset ring-[#06b6d4]/40'
+                            : 'border-l-transparent hover:bg-[#18181b] text-zinc-300'
                         }`}
                       >
-                        <div className="flex items-center justify-between text-xs">
+                        <div className="flex items-center justify-between text-xs gap-2">
                           <span className="font-semibold">{spec.label[lang]}</span>
                           {isSelected && (
-                            <Check
-                              size={14}
-                              strokeWidth={1.5}
-                              className="text-zinc-200 shrink-0"
-                            />
+                            <span className="flex items-center gap-1 px-1.5 py-0.5 text-[9px] bg-[#06b6d4]/15 border border-[#06b6d4]/70 text-[#00f0ff] shrink-0">
+                              <Check size={11} strokeWidth={2} />
+                              ACTIVE
+                            </span>
                           )}
                         </div>
                         <div className="mt-1 flex items-center justify-between text-[10px] text-[#71717a] tabular-nums">
                           <span>
-                            ROUGH: {spec.roughness.toFixed(2)} | METAL: {spec.metalness.toFixed(2)}
+                            ROUGH: {spec.roughness.toFixed(2)} | METAL: {spec.metalness.toFixed(2)} | CC: {spec.clearcoat.toFixed(2)}
                           </span>
                           <span>{spec.gsm} GSM</span>
                         </div>

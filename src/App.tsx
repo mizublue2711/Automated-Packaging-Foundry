@@ -66,7 +66,7 @@ export default function App() {
   );
 
   const [activeSubstrate, setActiveSubstrate] =
-    useState<SubstratePresetId>('AGENT_AN_CUSTOM_PBR');
+    useState<SubstratePresetId>('DUPLEX_KRAFT_CORRUGATED');
   const [customPbrPack, setCustomPbrPack] = useState<AgentAnPbrTexturePack>(() =>
     structuredClone(DEFAULT_AGENT_AN_PBR_PACK)
   );
@@ -150,27 +150,21 @@ export default function App() {
     });
 
     if (type === 'GIFT_BOX') {
-      setActiveSubstrate('AGENT_AN_CUSTOM_PBR');
+      setActiveSubstrate('IVORY_GLOSS_COATED');
       setCustomPbrPack((prev) => ({
         ...prev,
         packName: 'SCB-6119_GIFTBOX_ALBEDO_4K',
         albedoMap: '/textures/packaging/SCB-6119/giftbox_scb6119_albedo.png',
-        roughness: 0.28,
-        metalness: 0.04,
-        gsm: 350,
       }));
       return;
     }
 
     if (type === 'CARTON_BOX') {
-      setActiveSubstrate('AGENT_AN_CUSTOM_PBR');
+      setActiveSubstrate('DUPLEX_KRAFT_CORRUGATED');
       setCustomPbrPack((prev) => ({
         ...prev,
         packName: 'SCB-6119_CARTON_ALBEDO_4K',
         albedoMap: '/textures/packaging/SCB-6119/carton_scb6119_albedo.png',
-        roughness: 0.82,
-        metalness: 0.02,
-        gsm: 610,
       }));
       return;
     }
@@ -471,7 +465,7 @@ export default function App() {
   const handleResetStudio = () => {
     setContract(structuredClone(INITIAL_AGENT_CONTRACT));
     setLayers(structuredClone(DEFAULT_CAD_LAYERS));
-    setActiveSubstrate('AGENT_AN_CUSTOM_PBR');
+    setActiveSubstrate('DUPLEX_KRAFT_CORRUGATED');
     setCustomPbrPack(structuredClone(DEFAULT_AGENT_AN_PBR_PACK));
     setIngestionMeta({
       agentId: 'AGENT_AN_v4.2',

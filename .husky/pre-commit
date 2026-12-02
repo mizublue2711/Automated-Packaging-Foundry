@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+set -e
+
+repo_root=$(git rev-parse --show-toplevel)
+cd "$repo_root"
+
+echo "Checking staged paths..."
+python3 scripts/pre_commit_gatekeeper.py
+
+echo "Refreshing task state..."
+python3 scripts/update_task_state.py
+
+echo "Generating repository tree..."
+python3 scripts/generate_repo_tree.py
+
+git add -- STATE.json TREE.txt

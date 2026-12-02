@@ -1,0 +1,150 @@
+# =====================================================================
+# SỔ HỘ KHẨU DỰ ÁN (AUTOMATED PACKAGING FOUNDRY REPO TREE)
+# Cập nhật tự động. Mọi file/folder hợp lệ đều phải có mặt tại đây.
+# =====================================================================
+Automated-Packaging-Foundry/
+├── .husky/
+│   └── pre-commit
+├── local_assets/
+│   ├── Brief_Packaging_Adaptation_BlueStone/
+│   │   ├── Master cate KITCHEN/
+│   │   │   ├── Fonts/
+│   │   │   │   ├── arialbd.ttf
+│   │   │   │   ├── helveticaneuebold.ttf
+│   │   │   │   ├── Inter-roman.ttf
+│   │   │   │   ├── Inter_18pt-Medium.ttf
+│   │   │   │   ├── InterVariable.ttf
+│   │   │   │   ├── SVN-Gilroy Bold.otf
+│   │   │   │   └── SVN-Gilroy Regular.otf
+│   │   │   ├── Links/
+│   │   │   │   ├── AFB-5895.psd
+│   │   │   │   ├── AFB-5895_1.psd
+│   │   │   │   └── AFB-5895_front.psd
+│   │   │   ├── Logo moi/
+│   │   │   │   └── BlueStone_Primary Logo_CMYK.ai
+│   │   │   ├── Carton box Master.ai
+│   │   │   ├── Giftbox Master.ai
+│   │   │   └── IM Master.pdf
+│   │   ├── SCB-6119/
+│   │   │   ├── JPEG/
+│   │   │   │   ├── Carton box SCB-6119-01.jpg
+│   │   │   │   ├── Gift box SCB-6119_DFD.jpg
+│   │   │   │   ├── IM SCB-6119.pdf
+│   │   │   │   └── POSM-Noi nau cham-01.jpg
+│   │   │   ├── layout/
+│   │   │   │   ├── IM SCB-6119/
+│   │   │   │   │   ├── Bia IM_SCB-6119.psd
+│   │   │   │   │   └── IM SCB-6119.idml
+│   │   │   │   ├── POP/
+│   │   │   │   │   ├── BG.psd
+│   │   │   │   │   ├── POSM-Noi nau cham.ai
+│   │   │   │   │   ├── SCB-6119 copy.png
+│   │   │   │   │   └── SCB-6119-2 copy.png
+│   │   │   │   ├── Carton box SCB-6119.ai
+│   │   │   │   └── Gift box SCB-6119.ai
+│   │   │   └── SCB-6119.psd
+│   │   └── Brief_Packaging_Adaptation_BlueStone_For_Freelancer.docx
+│   └── output/
+│       └── SCB-6119/
+│           ├── adaptation_metadata.json
+│           ├── Bia_IM_SCB-6119_adapted.jpg
+│           ├── Bia_IM_SCB-6119_adapted.png
+│           ├── Bia_IM_SCB-6119_adapted.psd
+│           ├── Carton_box_SCB-6119_adapted.pdf
+│           ├── Carton_box_SCB-6119_preview.jpg
+│           ├── Carton_box_SCB-6119_vectorcraft.svg
+│           ├── Gift_box_SCB-6119_adapted.pdf
+│           ├── Gift_box_SCB-6119_preview.jpg
+│           ├── Gift_box_SCB-6119_vectorcraft.svg
+│           ├── IM_SCB-6119_adapted.idml
+│           ├── im_signature_frame.svg
+│           └── preflight_report.json
+├── public/
+│   ├── assets/
+│   │   ├── images/
+│   │   │   ├── Automated-Packaging-Foundry-4.webp
+│   │   │   ├── box-assembly-step.webp
+│   │   │   ├── box-kraft-corrugated.webp
+│   │   │   └── diecut-flat-sheet.webp
+│   │   └── videos/
+│   │       ├── SCB-6119_3D_Presentation_Deliverable (1).webm
+│   │       └── SCB-6119_3D_Presentation_Deliverable.webm
+│   └── textures/
+│       ├── packaging/
+│       │   └── SCB-6119/
+│       │       ├── carton_scb6119_albedo.png
+│       │       ├── carton_scb6119_flat_2d.jpg
+│       │       ├── giftbox_scb6119_albedo.png
+│       │       └── giftbox_scb6119_flat_2d.jpg
+│       └── substrates/
+│           ├── coated_paper_normal.png
+│           ├── kraft_corrugated_normal.png
+│           └── kraft_roughness.png
+├── scripts/
+│   ├── adapt_im_idml.py
+│   ├── adapt_scb6119.py
+│   ├── audit_im_prerequisites.py
+│   ├── carve_indd_stream.py
+│   ├── diagnose_ai_blindspots.py
+│   ├── extract_master_font_rules.py
+│   ├── extract_master_sources.py
+│   ├── generate_procedural_substrates.py
+│   ├── generate_repo_tree.py
+│   ├── mount_3d_packaging_stage.py
+│   ├── pre_commit_gatekeeper.py
+│   ├── reconstruct_im_cover.py
+│   ├── robust_preflight_gatekeeper.py
+│   ├── update_task_state.py
+│   └── vectorcraft_carton_swap.py
+├── src/
+│   ├── components/
+│   │   ├── AgentIngestionDock.tsx
+│   │   ├── ContractModal.tsx
+│   │   ├── DynamicBoxEngine.tsx
+│   │   ├── HeaderToolbar.tsx
+│   │   ├── PackagingViewport.tsx
+│   │   ├── PreflightAuditDock.tsx
+│   │   └── ShowcaseRecorderBar.tsx
+│   ├── config/
+│   │   ├── topologies/
+│   │   │   ├── fefco0215_tuck_end.ts
+│   │   │   ├── FEFCO_0201_RSC.json
+│   │   │   └── FEFCO_0215_TUCK.json
+│   │   ├── box_topology.schema.json
+│   │   ├── carton_giftbox_optical_tune.json
+│   │   ├── carton_giftbox_surgical_fix.json
+│   │   ├── carton_logo_blindspots.json
+│   │   ├── font_hierarchy_rules.json
+│   │   ├── giftbox_master_ratio_contract.json
+│   │   ├── im_audit_report.json
+│   │   ├── im_cover_reconstruction_contract.json
+│   │   ├── im_idml_adaptation_contract.json
+│   │   ├── model_task_contract.json
+│   │   ├── packaging_3d_materials.json
+│   │   ├── production_adaptation_rules.json
+│   │   ├── scb6119FlatDielinePaths.ts
+│   │   ├── studioConfig.ts
+│   │   ├── substrates.config.ts
+│   │   ├── task_patch_contract.json
+│   │   └── vectorcraft_patch_contract.json
+│   ├── engines/
+│   │   └── BoxKinematicsSolver.ts
+│   ├── types/
+│   │   └── packaging.ts
+│   ├── utils/
+│   │   └── proceduralBoxTextures.ts
+│   ├── App.tsx
+│   ├── index.css
+│   └── main.tsx
+├── .env.example
+├── .gitignore
+├── .npmrc
+├── AGENT.md
+├── bun.lock
+├── index.html
+├── metadata.json
+├── package-lock.json
+├── package.json
+├── STATE.json
+├── tsconfig.json
+└── vite.config.ts

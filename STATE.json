@@ -1,0 +1,24 @@
+{
+  "$schema": "https://automated-packaging-foundry/schemas/state.v1.json",
+  "project": "Automated-Packaging-Foundry",
+  "currentTask": {
+    "taskId": "PKG-SCB-6119-ADAPTATION",
+    "activeModel": "SCB-6119",
+    "phase": "PHASE_3_2D_FLAT_AND_KINEMATIC_TOPOLOGY",
+    "status": "IN_PROGRESS",
+    "activeTopology": "FEFCO_0201_RSC",
+    "completedMilestones": [
+      "Bia_IM_SCB-6119_adapted.psd multi-layer decoupled",
+      "FEFCO 0201 RSC 12-panel dieline topology definition",
+      "DynamicBoxEngine kinematic folding bridge",
+      "Decoupled packaging substrates & universal PBR material engine"
+    ],
+    "currentFocus": "Verify decoupled substrate PBR rendering & calibrate 2D flat dieline",
+    "pendingApprovals": [
+      "Confirm true dieline dimensions from Tara for Giftbox SCB-6119",
+      "Review 2D flat dieline export against cutter safe zone"
+    ],
+    "blockedBy": null,
+    "lastUpdated": "2026-12-02T14:54:36Z"
+  }
+}
